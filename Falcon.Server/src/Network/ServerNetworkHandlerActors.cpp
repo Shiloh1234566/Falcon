@@ -2195,6 +2195,13 @@ void ServerNetworkHandler::tickActors() {
             const int32_t atX = (int32_t) std::floor(at.x);
             const int32_t atY = (int32_t) std::floor(at.y);
             const int32_t atZ = (int32_t) std::floor(at.z);
+            // a projectile never loads a chunk for itself: in a chunk not in memory it waits, as outside the game's
+            // ticking range, until that chunk is loaded again; it still expires
+            if (!level.isChunkResident(atX >> 4, atZ >> 4)) {
+                if (actor.getLifetimeTicks() > PROJECTILE_MAX_LIFETIME)
+                    expired.push_back(actorId);
+                continue;
+            }
             // liquid_inertia replaces inertia when the tick starts in water
             const bool inWater = LiquidView(level.getBlockState(atX, atY, atZ)).isWater()
                                  || LiquidView(level.getBlockStateAtLayer(atX, atY, atZ, 1)).isWater();
@@ -2247,6 +2254,14 @@ void ServerNetworkHandler::tickActors() {
             // a script or plugin impulse can make it non finite: no block or actor lookup survives that
             if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z)) {
                 expired.push_back(actorId);
+                continue;
+            }
+
+            // nor flies into one: it waits at the edge with its motion unchanged, so nothing before the edge goes
+            // unhit, and flies on once the chunk is loaded again
+            if (!level.isChunkResident((int32_t) std::floor(position.x) >> 4, (int32_t) std::floor(position.z) >> 4)) {
+                if (actor.getLifetimeTicks() > PROJECTILE_MAX_LIFETIME)
+                    expired.push_back(actorId);
                 continue;
             }
 
