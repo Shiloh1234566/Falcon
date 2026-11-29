@@ -45,9 +45,16 @@ public:
     virtual void onRemoved() {
     }
 
+    // this base tick does nothing: a type that keeps it is marked tickless, and the store stops visiting it
     virtual bool tick(ServerNetworkHandler &owner) {
         (void) owner;
+        mTickless = true;
         return true;
+    }
+
+    // its type keeps the base tick, seen when it first ran
+    bool isTickless() const noexcept {
+        return mTickless;
     }
 
     const BlockState &getState() const noexcept {
@@ -112,4 +119,5 @@ private:
     int32_t mLootSeed = 0;
     std::unordered_map<std::string, DynamicPropertyValue> mDynamicProperties;
     std::optional<BlockEntityStorage> mEntityStorage;
+    bool mTickless = false;
 };

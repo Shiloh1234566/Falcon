@@ -40,6 +40,7 @@
 
 void BlockActorStore::moveStateFrom(BlockActorStore &&other) {
     mBlockActors = std::move(other.mBlockActors);
+    mTicking = std::move(other.mTicking);
     mUnknownBlockActors = std::move(other.mUnknownBlockActors);
     mChunkIndex = std::move(other.mChunkIndex);
     mLoadedChunks = std::move(other.mLoadedChunks);
@@ -112,6 +113,7 @@ void BlockActorStore::insert(std::unique_ptr<BlockActor> blockActor) {
     blockActor->setLevel(mLevel);
     const int64_t key = packPosition(blockActor->getPosition());
     mUnknownBlockActors.erase(key);
+    mTicking.insert(key);
     mBlockActors[key] = std::move(blockActor);
     _index(key);
 }
@@ -152,17 +154,23 @@ std::unique_ptr<BlockActor> BlockActorStore::take(const Vector3i &position) {
 
 void BlockActorStore::tick(ServerNetworkHandler &owner) {
     // key snapshot: a ticking actor (hopper, piston) can add or remove others
-    std::vector<int64_t> keys;
-    keys.reserve(mBlockActors.size());
-    for (const auto &entry: mBlockActors)
-        keys.push_back(entry.first);
+    std::vector<int64_t> keys(mTicking.begin(), mTicking.end());
 
     for (const int64_t key: keys) {
         const auto found = mBlockActors.find(key);
-        if (found != mBlockActors.end() && !found->second->tick(owner)) {
-            mBlockActors.erase(key);
-            _unindex(key);
+        if (found == mBlockActors.end()) {
+            mTicking.erase(key);
+            continue;
         }
+        if (!found->second->tick(owner)) {
+            mBlockActors.erase(found);
+            mTicking.erase(key);
+            _unindex(key);
+            continue;
+        }
+        // its tick did nothing: nor will it next time
+        if (found->second->isTickless())
+            mTicking.erase(key);
     }
 }
 

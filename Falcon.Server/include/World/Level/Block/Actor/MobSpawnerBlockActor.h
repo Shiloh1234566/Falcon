@@ -128,6 +128,9 @@ private:
     float mDisplayScale = 1.0f;
     std::string mEntityIdentifier;
     bool mHasEntity = false;
+    // the chunk write that last showed the spawner block still here: its block is read again only after a change
+    uint64_t mCheckedChunkInstance = 0;
+    uint32_t mCheckedChunkRevision = 0;
     std::vector<SpawnPotential> mSpawnPotentials;
     std::optional<SpawnPotential> mSpawnData;
     std::mt19937 mRandom;

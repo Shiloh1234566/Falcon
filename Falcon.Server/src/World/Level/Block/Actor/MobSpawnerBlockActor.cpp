@@ -181,20 +181,30 @@ bool MobSpawnerBlockActor::isNearPlayer(ServerNetworkHandler &owner, Level &leve
     const float range = mRequiredPlayerRange < 0 ? std::numeric_limits<float>::max()
                                                  : (float) mRequiredPlayerRange * (float) mRequiredPlayerRange;
     const Vector3f centre((float) mPosition.x + 0.5f, (float) mPosition.y + 0.5f, (float) mPosition.z + 0.5f);
-    for (auto &entry: owner.getPlayers()) {
-        const ServerPlayer &player = entry.second;
+    const auto inRange = [&](const ServerPlayer &player) {
         if (!player.isSpawned() || player.isDead() || !player.isIn(level))
-            continue;
+            return false;
 
         // the game measures from a player's eyes, where its position is kept
         const Vector3f &feet = player.getPosition();
         const float dx = feet.x - centre.x;
         const float dy = feet.y + MovementPhysics::PLAYER_BASE_OFFSET - centre.y;
         const float dz = feet.z - centre.z;
-        if (dx * dx + dy * dy + dz * dz < range)
-            return true;
+        return dx * dx + dy * dy + dz * dz < range;
+    };
+    if (mRequiredPlayerRange < 0) {
+        for (auto &entry: owner.getPlayers()) {
+            if (inRange(entry.second))
+                return true;
+        }
+        return false;
     }
-    return false;
+
+    // only the players in the chunks around it, from the player index; the distance test is the same
+    bool found = false;
+    owner.forEachPlayerNear(centre, (float) mRequiredPlayerRange + MovementPhysics::PLAYER_BASE_OFFSET,
+                            [&](const ServerPlayer &player) { found = found || inRange(player); });
+    return found;
 }
 
 int32_t MobSpawnerBlockActor::countNearby(ServerNetworkHandler &owner, Level &level,
@@ -301,11 +311,19 @@ bool MobSpawnerBlockActor::tick(ServerNetworkHandler &owner) {
         return true;
 
     Level &level = *mLevel;
-    const BlockState *state = level.peekBlockPtr(mPosition.x, mPosition.y, mPosition.z);
-    if (state == nullptr)
+    const LevelChunk *chunk = level.peekChunkPtr(mPosition.x >> 4, mPosition.z >> 4);
+    if (chunk == nullptr)
         return true;
-    if (state->mName != MOB_SPAWNER)
-        return false;
+    // every block write bumps the chunk's revision, and a reloaded chunk is a new instance
+    if (chunk->getNetworkInstance() != mCheckedChunkInstance || chunk->getNetworkRevision() != mCheckedChunkRevision) {
+        const BlockState *state = level.peekBlockPtr(mPosition.x, mPosition.y, mPosition.z);
+        if (state == nullptr)
+            return true;
+        if (state->mName != MOB_SPAWNER)
+            return false;
+        mCheckedChunkInstance = chunk->getNetworkInstance();
+        mCheckedChunkRevision = chunk->getNetworkRevision();
+    }
 
     if (!mHasEntity || !isNearPlayer(owner, level))
         return true;

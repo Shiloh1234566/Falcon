@@ -124,6 +124,9 @@ private:
 
     Level *mLevel;
     std::unordered_map<int64_t, std::unique_ptr<BlockActor>> mBlockActors;
+    // the keys tick visits: every block actor until its first tick shows its type doesn't tick (chests, signs,
+    // beds); a key whose block actor went is dropped at the next tick
+    std::unordered_set<int64_t> mTicking;
     std::unordered_map<int64_t, UnknownBlockActor> mUnknownBlockActors;
     // packed chunk -> packed positions holding either kind: per chunk work never walks the whole level
     std::unordered_map<int64_t, std::unordered_set<int64_t>> mChunkIndex;
