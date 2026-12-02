@@ -43,6 +43,13 @@ public:
         owner.mTickDurationSamples.push_back(milliseconds);
         owner._tickPlayer(player);
     }
+
+    // the input a simulated player sends this tick, then the tick that plays it
+    static void stepSimulated(ServerNetworkHandler &owner, ServerPlayer &player, int64_t tick) {
+        owner.mCurrentTick = tick;
+        owner._tickSimulatedPlayer(player);
+        step(owner, player, tick);
+    }
 };
 
 namespace {
@@ -427,6 +434,31 @@ namespace {
         require(immediate.isOnGround() && delayed.isOnGround(), "Replay did not preserve landing collision state");
         require(delayed.getMovementInputs().lastProcessedTick() == 10,
                 "Catchup used the server tick as the input tick");
+    }
+
+    // a simulated player has no client that waits for the chunk it was teleported into: it falls at once
+    void checkSimulatedTeleportSettle() {
+        ServerNetworkHandler owner("Simulated teleport", "", 2);
+        NetworkIdentifier id;
+        ServerPlayer bot(id, 3001);
+        bot.makeSimulated();
+        Level &level = owner.getLevelFor(bot);
+        loadChunksAround(level, 4, 0);
+        level.getBlockActors().loadChunk(4, 0, {}, owner.getCodecContext());
+        for (int x = 64; x <= 67; ++x) {
+            for (int y = 240; y <= 253; ++y) {
+                for (int z = 0; z <= 1; ++z)
+                    level.setBlockState(x, y, z, BlockState("minecraft:air"));
+            }
+        }
+        bot.setLoginState(ServerPlayer::LoginState::Spawned);
+        bot.setPosition(Vector3f(65.5f, 250.0f, 0.5f));
+        bot.markTeleported();
+        // the server answers a simulated player's acknowledgements itself every tick
+        bot.getAcknowledgements().acknowledgeAll();
+        for (int64_t tick = 1; tick <= 6; ++tick)
+            MovementInputProbe::stepSimulated(owner, bot, tick);
+        require(bot.getPosition().y < 249.9f, "a simulated player hung in the air after a teleport");
     }
 
     // jump, cooldown, ground/air travel and gravity
@@ -1716,6 +1748,7 @@ int main() {
         checkPredictionVelocityFeedback();
         checkCorrectionDiagnostics();
         checkServerPipeline();
+        checkSimulatedTeleportSettle();
         checkSimulationSettings();
         checkTravelPhysics();
         checkTravelReplay();

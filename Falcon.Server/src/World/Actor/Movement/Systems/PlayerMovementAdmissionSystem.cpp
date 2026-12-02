@@ -54,8 +54,10 @@ bool PlayerMovementAdmissionSystem::prepare(PlayerMovementContext &context) {
         context.player.clearMovementSimulation();
         return false;
     }
-    // still where the teleport put it: the client may be waiting for the chunk and doesn't fall meanwhile
-    if (context.player.isSettlingAfterTeleport()) {
+    // still where the teleport put it: the client may be waiting for the chunk and doesn't fall meanwhile.
+    // A simulated player has no client to wait for and always reports the server's own position, so it would
+    // never look settled and hang in place for the whole limit: it moves on at once
+    if (context.player.isSettlingAfterTeleport() && !context.player.isSimulated()) {
         const Vector3f &reported = *context.prediction.feetPosition;
         if (std::fabs(reported.x - state.start.x) < 0.0001f && std::fabs(reported.y - state.start.y) < 0.0001f
             && std::fabs(reported.z - state.start.z) < 0.0001f) {
