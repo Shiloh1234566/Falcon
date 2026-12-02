@@ -341,6 +341,10 @@ PackShooter::Use PackShooter::use(ServerNetworkHandler &owner, ServerPlayer &pla
     return Use::Done;
 }
 
+bool PackShooter::holdsUse(const CustomItemDefinition &item) {
+    return item.mHasUseModifiers && item.mUseDuration > 0.0f && !item.mIsFood && !item.mHasShooter;
+}
+
 bool PackShooter::release(ServerNetworkHandler &owner, ServerPlayer &player, const CustomItemDefinition &item,
                           int32_t elapsedTicks) {
     const bool drawnThrow = drawsThrow(item);

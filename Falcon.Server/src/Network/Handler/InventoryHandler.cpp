@@ -838,7 +838,8 @@ void InventoryHandler::handleTransaction(ServerNetworkHandler &owner, ServerPlay
                             ? CustomContentRegistry::getInstance().findItem(releasedItem.mDefinition->getIdentifier())
                             : nullptr;
             if ((itemType != nullptr && itemType->onStopUsing(owner, player, releasedItem, elapsedTicks))
-                || (pack != nullptr && PackShooter::release(owner, player, *pack, elapsedTicks))) {
+                || (pack != nullptr && PackShooter::release(owner, player, *pack, elapsedTicks))
+                || (pack != nullptr && PackShooter::holdsUse(*pack))) {
                 player.getFlags().set(ActorFlag::UsingItem, false);
                 owner._sendEntityData(player);
                 owner.getScriptEngine().onItemStopUse(player, released, ticksLeft, true);

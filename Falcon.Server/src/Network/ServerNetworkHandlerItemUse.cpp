@@ -232,6 +232,19 @@ void ServerNetworkHandler::_tickItemUse(ServerPlayer &player) {
     if (consumable || item.mDefinition == nullptr)
         return;
 
+    // a held pack item that ran its whole use_duration completes, as food does
+    const CustomItemDefinition *pack = customItemOf(item);
+    if (pack != nullptr && PackShooter::holdsUse(*pack)) {
+        if (itemUseTicks >= useDurationTicksFor(item)) {
+            const ItemStack used = item;
+            player.getFlags().set(ActorFlag::UsingItem, false);
+            _sendEntityData(player);
+            mScriptEngine.onItemStopUse(player, used, 0, false);
+            mScriptEngine.onItemCompleteUse(player, used, (int32_t) useDurationTicksFor(used));
+        }
+        return;
+    }
+
     const Item *itemType = VanillaItems::fromIdentifier(item.mDefinition->getIdentifier());
     if (itemType != nullptr)
         itemType->onUsingTick(*this, player, item, (int32_t) itemUseTicks);
@@ -396,6 +409,12 @@ void ServerNetworkHandler::_useHeldItem(ServerPlayer &player) {
             && itemType->onStartUsing(*this, player, heldItem)) {
             const int32_t duration = itemType->getUseDuration(heldItem);
             startItemUse(player, heldItem, duration > 0 ? duration : (int32_t) useDurationTicksFor(heldItem));
+            return;
+        }
+
+        // held for its use_duration, as a fishing rod's hold-to-reel needs
+        if (pack != nullptr && !player.getFlags().get(ActorFlag::UsingItem) && PackShooter::holdsUse(*pack)) {
+            startItemUse(player, heldItem, (int32_t) useDurationTicksFor(heldItem));
             return;
         }
     }

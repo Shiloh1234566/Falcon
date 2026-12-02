@@ -18,4 +18,8 @@ public:
     // false when neither component draws: the release is not the item's
     static bool release(ServerNetworkHandler &owner, ServerPlayer &player, const CustomItemDefinition &item,
                         int32_t elapsedTicks);
+
+    // minecraft:use_modifiers with a use_duration on an item that is neither food nor a shooter: the game
+    // still holds it (itemStartUse, then itemReleaseUse / itemStopUse, or itemCompleteUse at the end)
+    static bool holdsUse(const CustomItemDefinition &item);
 };
